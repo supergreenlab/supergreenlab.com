@@ -38,7 +38,7 @@ module.exports.noPic = {
 const emptyAssetsDir = async (dir) => {
   dir = `${assetsPath}/${dir}`
   await fs.rmdir(dir, { recursive: true })
-  await fs.mkdir(dir)
+  await fs.mkdir(dir, { recursive: true })
 }
 
 module.exports.emptyAssetsDir = emptyAssetsDir
@@ -56,7 +56,7 @@ module.exports.mkAssetsDir = mkAssetsDir
 module.exports.mkStaticDir = async (dir) => {
   dir = `${staticPath}/${dir}`
   try {
-    await fs.mkdir(dir)
+    await fs.mkdir(dir, { recursive: true })
   } catch(e) {}
 }
 module.exports.fetchAttachement = (p, attachement, dir, keepRaw=false) => {
