@@ -62,6 +62,7 @@ export default {
   */
   plugins: [
     { src: '~plugins/init.js', ssr: false },
+    { src: '~plugins/checkout.js', ssr: false },
     { src: '~plugins/gtag.js', ssr: false },
     //{ src: '~plugins/matomo.js', ssr: false },
     //{ src: '~plugins/analytics.js', ssr: false },

@@ -23,11 +23,18 @@
     </div>
     <div v-if='cart.length != 0 && !hasStickers' :id='$style.stickers'>
       <h3>Support SGL by adding these stickers to your cart 💚</h3>
-      <ProductItem :location='checkout' :product='stickersProduct' />
+      <ProductItem location='checkout' :product='stickersProduct' />
     </div>
     <div :id='$style.checkoutbutton'>
       <div v-if='psuDisclaimer' :id='$style.psuDisclaimer'><b>{{ nRequirePSU }} item{{ nRequirePSU > 1 ? 's' : ''}}</b> require a <nuxt-link to='/product/power-supply-24v-6-25a'>PSU</nuxt-link>, <b>you only have {{ nPSUs }} PSUs</b> in your cart, <b>make sure you have enough.</b><br /></div>
-      <CheckoutButton :cart='cart' v-model='promocode' :promocodePrompt='true' @click='startCheckout' :valid='valid' />
+      <div :class='$style.notice'>
+        Enter your contact details, shipping address and payment in Shopify.<br />
+        Shipping costs and the final total are shown at checkout. Usual delivery time: 3–5 business days.
+        <p v-if='price.converted'>Prices here are converted to your local currency. The checkout currency may differ.</p>
+        <p>International orders, including deliveries to the UK and Australia, may incur customs charges or import taxes on arrival.</p>
+      </div>
+      <div v-if='error' :class='$style.error' role='alert'>{{ error }}</div>
+      <CheckoutButton :cart='cart' v-model='promocode' :promocodePrompt='true' @click='startCheckout' :valid='valid' :loading='loading' />
     </div>
   </section>
   <section v-else :id='$style.emptycontainer'>
@@ -42,31 +49,52 @@ import LineItem from '~/components/cart/lineitem.vue'
 import CheckoutButton from '~/components/cart/checkoutbutton.vue'
 import ProductItem from '~/components/products/smallproductitem.vue'
 
-import { addEventListener, availHeight, availWidth, screenX } from '~/lib/client-side.js'
+import { setHref } from '~/lib/client-side.js'
+import { checkoutErrorMessage } from '~/lib/storefront.js'
 import { product } from '~/lib/json_db.js'
 
 export default {
   components: {Header, Footer, LineItem, CheckoutButton, ProductItem,},
   props: ['seller', 'alternative',],
+  data() {
+    return { loading: false, error: '' }
+  },
+  mounted() {
+    window.addEventListener('pageshow', this.resetLoading)
+  },
   destroyed() {
     if (this.timeout) clearTimeout(this.timeout)
+    window.removeEventListener('pageshow', this.resetLoading)
   },
   methods: {
-    startCheckout() {
-      if (!this.valid) {
-        return
-      }
-      const width = 800
-      const { seller } = this.$props
-      open(`/checkout/${seller.slug}`, '_blank', `width=${width},height=${availHeight()-100},top=100,left=${screenX() + availWidth()/2 - width/2}`)
-      addEventListener('message', (event) => {
-        if (event.data == 'sglcheckoutdone') {
-          this.cart.forEach(lineItem => {
-            this.$store.commit('checkout/addToCart', Object.assign({}, lineItem, { n: 0 }))
-          })
+    resetLoading() {
+      if (!this.$store.state.checkout.busySeller) this.loading = false
+    },
+    trackCheckout(action) {
+      // Analytics must never prevent a buyer reaching Shopify.
+      try {
+        this.$analytics.trackEvent('checkout', action, this.seller.slug)
+      } catch (error) {}
+    },
+    async startCheckout() {
+      if (!this.valid || this.loading) return
+      this.loading = true
+      this.error = ''
+      this.trackCheckout('attempt')
+      try {
+        const url = await this.$store.dispatch('checkout/prepareCheckout', this.seller.id)
+        if (!url) {
+          this.loading = false
+          return
         }
-      })
-    }
+        this.trackCheckout('handoff')
+        setHref(url)
+      } catch (error) {
+        this.error = checkoutErrorMessage(error)
+        this.loading = false
+        this.trackCheckout('error')
+      }
+    },
   },
   computed: {
     promocode: {
@@ -96,7 +124,10 @@ export default {
       return product('recA9OzCLgi3JaSIO')
     },
     valid() {
-      return this.cart.findIndex(lineItem => lineItem.sellingPoint.outofstock) == -1
+      return this.$store.state.checkout.ready && !this.$store.state.checkout.busySeller && this.cart.length > 0 && this.cart.every(lineItem => lineItem.sellingPoint.canorder && !lineItem.sellingPoint.outofstock)
+    },
+    price() {
+      return this.$store.getters['checkout/lineItemsPrice'](this.cart)
     },
     cart() {
       const { seller } = this.$props
@@ -159,6 +190,17 @@ export default {
   color: #454545
   > b
     color: #3bb30b
+
+.notice
+  max-width: 500px
+  color: #454545
+  font-size: 0.9em
+  margin-bottom: 10px
+
+.error
+  max-width: 500px
+  color: #a22222
+  margin: 10px 0
 
 #stickers
   color: #454545

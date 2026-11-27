@@ -8,7 +8,8 @@
     "build": "bin/fetch_db/fetch_db.js && nuxt build",
     "start": "nuxt start",
     "generate": "bin/fetch_db/fetch_db.js && nuxt generate",
-    "fetch_db": "bin/fetch_db/fetch_db.js"
+    "fetch_db": "bin/fetch_db/fetch_db.js",
+    "test:checkout": "node --experimental-vm-modules tests/checkout.test.cjs"
   },
   "dependencies": {
     "@nuxtjs/axios": "^5.12.3",

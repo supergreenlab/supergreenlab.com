@@ -22,7 +22,7 @@
       <div :id='$style.promocode' v-if='promocodePrompt'>
         <TextInput label='SGL Promo code' v-model='code' name='promocode' optional='true' />
       </div>
-      <a :id='$style.buybutton' :class='!valid ? $style.invalid : $style.valid' href='javascript:void(0)' @click='$emit("click")'>PAY NOW <b>{{ price.strTotal }}</b></a>
+      <button type='button' :id='$style.buybutton' :disabled='!valid || loading' :aria-busy='loading ? "true" : "false"' :class='!valid || loading ? $style.invalid : $style.valid' @click='$emit("click")'>{{ loading ? "Preparing checkout…" : "Continue to checkout" }} <b v-if='!loading'>{{ price.strTotal }}</b></button>
       <div :class='$style.block'>
         <img src='~assets/img/powered-by-stripe.png' /><br />
       </div>
@@ -34,11 +34,11 @@
 </template>
 
 <script>
-import TextInput from '~/components/shipping/text.vue'
+import TextInput from '~/components/widgets/textinput.vue'
 
 export default {
   components: { TextInput, },
-  props: ['valid', 'cart', 'value', 'promocodePrompt',],
+  props: ['valid', 'cart', 'value', 'promocodePrompt', 'loading',],
   computed: {
     code: {
       get() {
@@ -67,6 +67,9 @@ export default {
 
 #buybutton
   display: block
+  border: 0
+  font: inherit
+  cursor: pointer
   background-color: #3BB30B
   padding: 8pt 25pt
   margin: 5pt 0 0 0
